@@ -204,12 +204,17 @@ describe('radious SDK', () => {
     );
   });
 
-  it('supports X-Radious-Region header, regions.list, media library list/delete, and shared properties', async () => {
-    const captured: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+  it('supports regions.list, media library list/delete, shared properties, and webhooks with areaIds', async () => {
+    const captured: Array<{ url: string; method: string; headers: Record<string, string>; body?: unknown }> = [];
     const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      captured.push({ url, method, headers: (init?.headers ?? {}) as Record<string, string> });
+      captured.push({
+        url,
+        method,
+        headers: (init?.headers ?? {}) as Record<string, string>,
+        body: init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      });
       if (method === 'DELETE') return new Response(null, { status: 204 });
       if (url.endsWith('/v1/regions')) {
         return new Response(
@@ -235,12 +240,17 @@ describe('radious SDK', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      if (url.includes('/v1/webhooks')) {
+        return new Response(
+          JSON.stringify({ webhook: { id: 'wh_1', areaIds: ['area_ams'], zoneIds: ['area_ams'] }, signingSecret: 'whsec_test' }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
 
     const euClient = new RadiousClient({
       apiKey: 'rad_sk_live_eu_test',
-      region: 'aws-eu-central-1',
       baseUrl: 'https://api.radious.test',
       fetchImpl: mockFetch as unknown as typeof fetch,
     });
@@ -250,12 +260,20 @@ describe('radious SDK', () => {
     await euClient.media.list({ kind: 'image', limit: 25 });
     await euClient.media.delete('img_123');
     await euClient.properties.list();
+    await euClient.webhooks.create({
+      name: 'Amsterdam Border',
+      url: 'https://api.example.com/webhooks/radious',
+      events: ['area.entered', 'area.exited'],
+      areaIds: ['area_ams'],
+    });
 
-    expect(captured).toHaveLength(4);
-    expect(captured.every((c) => c.headers['X-Radious-Region'] === 'aws-eu-central-1')).toBe(true);
+    expect(captured).toHaveLength(5);
+    expect(captured.every((c) => c.headers.Authorization === 'Bearer rad_sk_live_eu_test')).toBe(true);
+    expect(captured.every((c) => c.headers['X-Radious-Region'] === undefined)).toBe(true);
     expect(captured[1]?.url).toContain('/v1/media?kind=image&limit=25');
     expect(captured[2]?.method).toBe('DELETE');
     expect(captured[2]?.url).toContain('/v1/media/img_123');
     expect(captured[3]?.url).toContain('/v1/properties');
+    expect((captured[4]?.body as { areaIds?: string[] }).areaIds).toEqual(['area_ams']);
   });
 });

@@ -19,8 +19,6 @@ export interface RealtimeConnectionOptions {
   apiKey?: string;
   publishableKey?: string;
   token?: string;
-  /** Optional home region hint (e.g. 'aws-eu-central-1', 'aws-us-east-1') for zero-hop edge routing */
-  region?: string;
   devAccount?: string;
   WebSocketImpl?: typeof WebSocket;
 }
@@ -47,7 +45,6 @@ export class RadiousRealtimeSession {
     else if (this.options.apiKey) url.searchParams.set('apiKey', this.options.apiKey);
     else if (this.options.publishableKey) url.searchParams.set('apiKey', this.options.publishableKey);
     else if (this.options.devAccount) url.searchParams.set('devAccount', this.options.devAccount);
-    if (this.options.region) url.searchParams.set('region', this.options.region);
     return url.toString();
   }
 

@@ -61,14 +61,12 @@ import { RadiousRealtimeSession, type WatchNearbyHandle } from './realtime.js';
 import { verifyWebhookSignature } from './webhooks.js';
 
 export interface RadiousClientOptions {
-  /** Secret workspace API key (rad_sk_live_... / rad_live_...) for backend / agent usage */
+  /** Secret workspace API key (rad_sk_live_...) for backend / agent usage — automatically routes to your workspace's home region */
   apiKey?: string;
   /** Read-only Publishable API key (rad_pk_live_...) safe for Next.js / browser direct reads */
   publishableKey?: string;
   /** Short-lived scoped client token (rad_tok_...) for browser / mobile direct calls */
   token?: string;
-  /** Optional preferred data residency region (e.g. 'aws-eu-central-1', 'aws-us-east-1') sent via X-Radious-Region for zero-hop edge routing */
-  region?: SupportedRegionId | (string & {});
   /** Local dev-mode account bypass ID (only works when server has RADIOUS_DEV_MODE=true) */
   devAccount?: string;
   /** Base REST API URL (defaults to https://api.radious.io, or http://localhost:4000 when using devAccount without an API key) */
@@ -694,7 +692,6 @@ export class RadiousClient {
         apiKey: this.options.apiKey,
         publishableKey: this.options.publishableKey,
         token: this.options.token,
-        region: this.options.region,
         devAccount: this.options.devAccount,
         WebSocketImpl: this.options.WebSocketImpl,
       });
@@ -724,9 +721,6 @@ export class RadiousClient {
       headers.Authorization = `Bearer ${this.options.publishableKey}`;
     } else if (this.options.devAccount) {
       headers['X-Radious-Dev-Account'] = this.options.devAccount;
-    }
-    if (this.options.region) {
-      headers['X-Radious-Region'] = this.options.region;
     }
     return headers;
   }

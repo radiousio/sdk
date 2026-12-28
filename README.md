@@ -1,9 +1,9 @@
 <p align="center">
   <a href="https://radious.io">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-dark.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-light.svg" />
-      <img alt="Radious TypeScript SDK — Spatial superpowers for every TypeScript app" src="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-light.svg" width="100%" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-dark.png" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-light.png" />
+      <img alt="Radious TypeScript SDK — Spatial search & live tracking for TypeScript" src="https://raw.githubusercontent.com/radiousio/sdk/main/assets/banner-light.png" width="100%" />
     </picture>
   </a>
 </p>
@@ -23,7 +23,7 @@
 <p align="center">
   <a href="#-30-second-quickstart">Quickstart</a> ·
   <a href="#-recipe-book">Recipe Book</a> ·
-  <a href="#-multi-region-routing">Regions</a> ·
+  <a href="#-zero-config-geo-routing">Auto Routing</a> ·
   <a href="https://github.com/radiousio/mcp">MCP Server for AI Agents</a> ·
   <a href="https://radious.io/documentation">Full Docs</a>
 </p>
@@ -35,10 +35,10 @@
 | Capability | Why you'll love it |
 | :--- | :--- |
 | 🧭 **Sub-second Nearby & Area Search** | Query around coordinates, around another location ID, or inside any saved city polygon — with typed `where` filters, sorting, and `nin` exclusions. |
-| ⚡ **Bidirectional Live WebSockets** | Stream GPS moves in and watch assets enter, move, update, or exit live views. Anchor to a moving location ID and the radar auto-recenters! |
-| 🧩 **Schema-as-Code with Zod** | Push a `z.object(...)` straight to Radious with `syncFromZod()`. Mark fields `secret` and they automatically vanish on browser keys. |
-| 🗺️ **Real City Boundaries & Geofences** | Search real administrative polygons (`searchBoundaries`) and trigger HMAC-signed webhooks whenever an asset enters or leaves. |
-| 🖼️ **Managed Edge Media** | Upload avatars, gallery images, or video clips and serve responsive WebP/AVIF presets or on-the-fly crops from a global CDN. |
+| ⚡ **Bidirectional Live WebSockets** | Stream GPS moves in and watch assets enter, move, update, or exit live views. Anchor to a moving location ID and the search radius auto-recenters. |
+| 🧩 **Schema-as-Code with Zod** | Push a `z.object(...)` straight to Radious with `syncFromZod()`. Mark fields `secret` and they vanish automatically on browser keys. |
+| 🗺️ **Real City Boundaries & Operating Areas** | Search real administrative polygons (`searchBoundaries`) and trigger HMAC-signed webhooks whenever an asset enters or leaves. |
+| 🖼️ **Managed Edge Media & Shared Properties** | Upload avatars, images, or videos for automatic WebP/AVIF transforms, and share typed properties cleanly across asset collections. |
 | 🔐 **Three Built-In Trust Levels** | Server secret keys (`rad_sk_...`), read-only browser keys (`rad_pk_...`), and owner-locked short-lived client tokens (`rad_tok_...`). |
 
 ---
@@ -51,37 +51,38 @@ Install the SDK alongside Zod:
 npm install @radious.io/sdk zod
 ```
 
-Drop a pin, find what's nearby, and stream live movement in 25 lines:
+Drop a pin, find what's nearby, and stream live movement in 25 lines — just pass your API key (routes automatically to your workspace's home region):
 
 ```ts
 import { RadiousClient } from '@radious.io/sdk';
 
 const radious = new RadiousClient({
   apiKey: process.env.RADIOUS_API_KEY!, // defaults to https://api.radious.io
-  region: 'aws-eu-central-1',           // optional zero-hop edge routing hint
 });
 
-const bikes = radious.collection<{ batteryPct: number; available: boolean }>('e_bikes');
+const stays = radious.collection<{ bedrooms: number; petFriendly: boolean }>('stays');
 
-// 1. Place an asset on the map
-await bikes.upsert({
-  externalId: 'bike_ams_42',
-  title: 'VanMoof S5 · Jordaan',
+// 1. Place a location on the map
+await stays.upsert({
+  externalId: 'stay_ams_42',
+  title: 'Canal House Loft · Jordaan',
   location: { longitude: 4.8839, latitude: 52.3752 },
-  data: { batteryPct: 92, available: true },
+  price: { amount: 189, currency: 'EUR', unit: 'night' },
+  availability: { available: true, state: 'available' },
+  data: { bedrooms: 2, petFriendly: true },
 });
 
-// 2. Find charged, available bikes within 1.5 km
-const { items } = await bikes.nearby({
+// 2. Find available stays within 2 km, sorted closest first
+const { items } = await stays.nearby({
   near: { longitude: 4.8952, latitude: 52.3702 },
-  radiusMeters: 1500,
+  radiusMeters: 2000,
   sort: 'closest',
-  where: { available: { eq: true }, batteryPct: { gte: 50 } },
+  where: { availability: { eq: true }, 'price.amount': { lte: 220 } },
 });
 
-// 3. Watch bikes enter, glide across, or leave the zone live
-const sub = await bikes.watchNearby(
-  { longitude: 4.8952, latitude: 52.3702, radiusMeters: 1500 },
+// 3. Watch live updates over WebSocket
+const sub = await stays.watchNearby(
+  { longitude: 4.8952, latitude: 52.3702, radiusMeters: 2000 },
   (event) => console.log(event.type, event),
 );
 ```
@@ -93,11 +94,11 @@ const sub = await bikes.watchNearby(
 ```mermaid
 flowchart LR
   App["Your App (Next.js · Node · Edge · Mobile)"] --> SDK["@radious.io/sdk"]
-  SDK -->|REST + X-Radious-Region| Edge["Radious Global Edge"]
+  SDK -->|REST + Auto Key Routing| Edge["Radious Global Edge"]
   SDK -->|WSS /v1/realtime| Edge
   Edge --> Geo["PostGIS Spatial Shards<br/>US · EU GDPR · APAC"]
   Edge --> Media["Regional Media CDN<br/>WebP · AVIF · MP4"]
-  Edge --> Hooks["Geofence Webhooks<br/>HMAC-SHA256 Signed"]
+  Edge --> Hooks["Area Webhooks<br/>HMAC-SHA256 Signed"]
 ```
 
 ---
@@ -150,7 +151,7 @@ export const radiousPublic = createPublishableClient({
   publishableKey: process.env.NEXT_PUBLIC_RADIOUS_PUBLISHABLE_KEY!,
 });
 
-const nearby = await radiousPublic.collection('stays').nearby({
+const { items } = await radiousPublic.collection('stays').nearby({
   near: { longitude: 115.138, latitude: -8.655 },
   radiusMeters: 5000,
   mediaSize: 'medium',
@@ -177,12 +178,12 @@ const { area } = await radious.areas.create({
   source: results[0]!.source,
 });
 
-// Subscribe to geofence enter/exit events
+// Subscribe to area enter/exit events
 const { signingSecret } = await radious.webhooks.create({
   name: 'City Perimeter Alert',
   url: 'https://api.yourapp.com/webhooks/radious',
   events: ['area.entered', 'area.exited'],
-  zoneIds: [area.id],
+  areaIds: [area.id],
 });
 
 // Verify incoming webhooks anywhere (Node 20+, Cloudflare Workers, Deno, Bun — Web Crypto)
@@ -196,7 +197,7 @@ const valid = await verifyWebhookSignature({
 </details>
 
 <details>
-<summary><strong>🖼️ 4. Upload once, transform on the fly</strong></summary>
+<summary><strong>🖼️ 4. Upload once, transform on the fly & manage media / shared properties</strong></summary>
 
 ```ts
 const { image } = await radious.media.upload(file, {
@@ -205,10 +206,7 @@ const { image } = await radious.media.upload(file, {
   alt: 'Canal view terrace',
 });
 
-// Preset size
-const thumb = radious.media.url(image!.mediaId!, { size: 'small' });
-
-// Custom crop & format (cached immutably at the edge)
+// Preset size or custom on-the-fly AVIF/WebP crop (cached immutably at the edge)
 const heroAvif = radious.media.url(image!.mediaId!, {
   width: 960,
   height: 540,
@@ -216,6 +214,10 @@ const heroAvif = radious.media.url(image!.mediaId!, {
   format: 'avif',
   quality: 82,
 });
+
+// List workspace media & reusable shared properties
+const { items: gallery } = await radious.media.list({ kind: 'image', limit: 25 });
+const { properties } = await radious.properties.list();
 ```
 
 </details>
@@ -247,15 +249,11 @@ const hostToken = await radious.tokens.mintClientToken({
 
 ---
 
-## 🌐 Multi-Region Routing
+## 🌐 Zero-Config Geo-Routing
 
-Pass an optional `region` when creating `RadiousClient` to send `X-Radious-Region` for zero-hop regional routing:
+Every Radious workspace lives in the data-residency region you pick at creation — **US East (Virginia)**, **Europe (Frankfurt — strict EU GDPR database + media)**, or **Asia Pacific (Singapore)**.
 
-| Region ID | Location | Highlights |
-| :--- | :--- | :--- |
-| `aws-us-east-1` | Virginia, US | Default US region for low-latency North America workloads |
-| `aws-eu-central-1` | Frankfurt, DE | Strict EU data residency (EU database + EU-jurisdiction media storage) |
-| `aws-ap-southeast-1` | Singapore, SG | Asia-Pacific low-latency routing |
+Your API keys and signed client tokens carry your workspace's regional routing automatically, so Radious Edge routes every HTTP request and WebSocket straight to your home region on the very first call — **no manual region config needed**.
 
 ---
 
@@ -268,7 +266,7 @@ Pass an optional `region` when creating `RadiousClient` to send `X-Radious-Regio
 
 ## 🤖 Building with AI Agents?
 
-Check out the companion **[`@radious.io/mcp`](https://github.com/radiousio/mcp)** server — give Claude, Cursor, Windsurf, or Antigravity 20 live spatial tools and 7 self-teaching integration playbooks.
+Check out the companion **[`@radious.io/mcp`](https://github.com/radiousio/mcp)** server — give Claude, Cursor, Windsurf, or Antigravity 24 live spatial tools and 7 self-teaching integration playbooks.
 
 ## 🔐 Security & License
 

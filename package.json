@@ -1,0 +1,73 @@
+{
+  "name": "@radious.io/sdk",
+  "version": "0.1.0",
+  "description": "Official strongly typed TypeScript SDK for Radious geospatial indexing, real-time location streaming, and AI-agent search",
+  "license": "MIT",
+  "author": "Radious",
+  "homepage": "https://radious.io/documentation",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/radiousio/sdk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/radiousio/sdk/issues"
+  },
+  "keywords": [
+    "radious",
+    "geospatial",
+    "postgis",
+    "nearby-search",
+    "geofencing",
+    "location",
+    "realtime",
+    "sdk",
+    "mcp"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./schemas": {
+      "types": "./dist/schemas.d.ts",
+      "import": "./dist/schemas.js",
+      "require": "./dist/schemas.cjs"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "schemas": ["./dist/schemas.d.ts"]
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
